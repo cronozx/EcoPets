@@ -1,0 +1,92 @@
+# Rarity: Legendary (&6)
+name: "&6Sukuna"
+description: "&6Legendary Pet &8| &8&oLevel up by dealing melee damage"
+
+entity-texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0="
+icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0=
+
+# Placeholder head texture - replace with the real Sukuna skin.
+
+xp-formula: "(%level% ^ 2) * 500"
+max-level: 50
+
+xp-gain-methods:
+  - id: melee_attack
+    multiplier: 0.5
+    conditions: [ ]
+
+level-placeholders:
+  - id: "crit_damage_bonus"
+    value: "round(5 + (%level% - 25) * 10 / 25)"
+
+effects-description:
+  1:
+    - "&8» &6Grants permanent Fire Resistance"
+    - "&8» &6Immunity to Poison damage"
+  25:
+    - "&8» &6Grants permanent Fire Resistance"
+    - "&8» &6Immunity to Poison damage"
+    - "&8» &6Gives &a+%crit_damage_bonus%&6 Crit Damage"
+  50:
+    - "&8» &6Grants permanent Fire Resistance"
+    - "&8» &6Immunity to Poison damage"
+    - "&8» &6Gives &a+%crit_damage_bonus%&6 Crit Damage"
+    - "&8» &6Gives &a+10&6 Shrine Damage"
+
+rewards-description: { }
+
+level-up-messages: { }
+
+level-up-effects: [ ]
+
+effects:
+  # Perk 1 (Lv 1): Permanent Fire Resistance + full immunity to Poison damage
+  - id: permanent_potion_effect
+    args:
+      effect: fire_resistance
+      level: 1
+  - id: cancel_event
+    triggers:
+      - take_damage
+    filters:
+      damage_cause: poison
+  - id: remove_potion_effect
+    args:
+      effect: poison
+    triggers:
+      - take_damage
+    filters:
+      damage_cause: poison
+  # Perk 2 (Lv 25+): +Crit Damage, scales 5 -> 15 over levels 25-50
+  - id: crit_damage_buff
+    args:
+      amount: "round(5 + (%level% - 25) * 10 / 25)"
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: sukuna
+          level: 25
+  # Perk 3 (Lv 50): +10 Shrine Damage
+  - id: shrine_damage_buff
+    args:
+      amount: "10"
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: sukuna
+          level: 50
+
+conditions: [ ]
+
+spawn-egg:
+  enabled: false
+  item: wither_skeleton_spawn_egg unbreaking:1 hide_enchants
+  name: "&6Sukuna&r Pet Spawn Egg"
+  lore:
+    - ""
+    - "&6Legendary Pet"
+    - ""
+    - "&8&oPlace on the ground to"
+    - "&8&ounlock the &r&6Sukuna&8&o pet!"
+  craftable: false
+  recipe: [ ]
