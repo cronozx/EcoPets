@@ -8,6 +8,8 @@ depend:
   - eco
 softdepend:
   - libreforge
+loadbefore:
+  - Nexo
 commands:
   ecopets:
     description: Base Command
