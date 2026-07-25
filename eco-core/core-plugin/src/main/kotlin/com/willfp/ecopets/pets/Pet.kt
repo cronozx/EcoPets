@@ -65,7 +65,7 @@ class Pet(
         plugin.namespacedKeyFactory.create("${id}_xp"), PersistentDataKeyType.DOUBLE, 0.0
     )
 
-    private val spawnEggBacker: ItemStack? = run {
+    fun spawnEggBacker(level: Int = 0, xp: Double = 0.0): ItemStack? = run {
         val enabled = config.getBool("spawn-egg.enabled")
         if (!enabled) {
             return@run null
@@ -82,8 +82,26 @@ class Pet(
         val item = ItemStackBuilder(lookup)
             .addLoreLines(config.getFormattedStrings("spawn-egg.lore"))
             .apply {
-                if (name != null) {
-                    setDisplayName(name)
+                if (level >= 1) {
+                    writeMetaKey(
+                        plugin.namespacedKeyFactory.create("${id}_egg_level"),
+                        PersistentDataType.INTEGER,
+                        level
+                    )
+                }
+
+                if (xp > 0) {
+                    writeMetaKey(
+                        plugin.namespacedKeyFactory.create("${id}_egg_xp"),
+                        PersistentDataType.DOUBLE,
+                        xp
+                    )
+                }
+
+                if (name != null && level >= 1) {
+                    setDisplayName(name + " §8(§7Lvl. $level§8)")
+                } else if (name != null) {
+                    setDisplayName(name + " §8(§7Lvl. 1§8)")
                 }
             }
             .build().apply { petEgg = this@Pet }
@@ -103,7 +121,7 @@ class Pet(
     }
 
     val spawnEgg: ItemStack?
-        get() = this.spawnEggBacker?.clone()
+        get() = this.spawnEggBacker()?.clone()
 
     val recipe = run {
         val egg = spawnEgg
@@ -127,7 +145,7 @@ class Pet(
 
     private val levelXpRequirements = listOf(0) + config.getInts("level-xp-requirements")
 
-    val maxLevel = config.getIntOrNull("max-level") ?: levelXpRequirements?.size ?: Int.MAX_VALUE
+    val maxLevel = config.getIntOrNull("max-level") ?: levelXpRequirements.size ?: Int.MAX_VALUE
 
     val levelGUI = PetLevelGUI(plugin, this)
 
@@ -152,7 +170,7 @@ class Pet(
             LevelPlaceholder(
                 sub.getString("id")
             ) {
-                NumberUtils.evaluateExpression(
+                evaluateExpression(
                     sub.getString("value")
                         .replace("%level%", it.toString())
                 )
@@ -164,7 +182,7 @@ class Pet(
     }
 
     init {
-        if (xpFormula == null && levelXpRequirements == null) {
+        if (xpFormula == null && levelXpRequirements.isEmpty()) {
             throw InvalidConfigurationException("Pet $id has no requirements or xp formula")
         }
 
@@ -186,6 +204,7 @@ class Pet(
             ViolationContext(plugin, "Pet $id")
         )
 
+        @Suppress("DEPRECATION")
         manageLevelCommands(config)
 
         PlayerPlaceholder(
@@ -546,6 +565,7 @@ val OfflinePlayer.activePetLevel: PetLevel?
         return this.getPetLevelObject(active)
     }
 
+@Suppress("unused")
 var OfflinePlayer.shouldHidePet: Boolean
     get() = this.profile.read(shouldHidePetKey)
     set(value) = this.profile.write(shouldHidePetKey, value)

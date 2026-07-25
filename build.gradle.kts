@@ -4,21 +4,22 @@ plugins {
     java
     `java-library`
     `maven-publish`
-    kotlin("jvm") version "2.1.0"
-    id("com.gradleup.shadow") version "8.3.0"
-    id("com.willfp.libreforge-gradle-plugin") version "1.0.0"
+    kotlin("jvm") version "2.3.0"
+    id("com.gradleup.shadow") version "9.3.1"
+    id("com.willfp.libreforge-gradle-plugin") version "2.0.0"
 }
 
 group = "com.willfp"
 version = findProperty("version")!!
 val libreforgeVersion = findProperty("libreforge-version")
+val ecoVersion = findProperty("eco-version")
 
 base {
     archivesName.set(project.name)
 }
 
 dependencies {
-    project(":eco-core").dependencyProject.subprojects {
+    project.project(project(":eco-core").path).subprojects {
         implementation(this)
     }
 }
@@ -40,9 +41,9 @@ allprojects {
     }
 
     dependencies {
-        compileOnly("com.willfp:eco:6.77.0")
-        compileOnly("org.jetbrains:annotations:23.0.0")
-        compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
+        compileOnly("com.willfp:eco:$ecoVersion")
+        compileOnly("org.jetbrains:annotations:26.0.2")
+        compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.3.0")
     }
 
     java {
@@ -52,9 +53,18 @@ allprojects {
 
     tasks {
         shadowJar {
+            exclude("META-INF/**")
+
             relocate("com.willfp.libreforge.loader", "com.willfp.ecopets.libreforge.loader")
             relocate("com.willfp.ecomponent", "com.willfp.ecopets.ecomponent")
             relocate("com.willfp.modelenginebridge", "com.willfp.ecopets.modelenginebridge")
+
+            // eco relocates its bundled Kotlin runtime; matching it here keeps EcoPets off the
+            // server-wide `kotlin` package, which other plugins resolve from their own classloaders.
+            relocate("kotlin", "com.willfp.eco.libs.kotlin")
+            relocate("kotlin.jvm", "com.willfp.eco.libs.kotlin.jvm")
+            relocate("kotlin.coroutines", "com.willfp.eco.libs.kotlin.coroutines")
+            relocate("kotlin.reflect", "com.willfp.eco.libs.kotlin.reflect")
         }
 
         compileKotlin {
@@ -75,7 +85,7 @@ allprojects {
             filesMatching(listOf("**plugin.yml", "**eco.yml")) {
                 expand(
                     "version" to project.version,
-                    "libreforgeVersion" to libreforgeVersion,
+                    "libreforgeVersion" to libreforgeVersion!!,
                     "pluginName" to rootProject.name
                 )
             }

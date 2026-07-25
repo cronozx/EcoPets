@@ -1,0 +1,51 @@
+# Rarity: Common (&f)
+name: "&fYuji"
+description: "&fCommon Pet &8| &8&oLevel up by dealing melee damage"
+
+entity-texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0="
+icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0=
+
+# Placeholder head texture - replace with the real Yuji skin.
+
+xp-formula: "(%level% ^ 2) * 500"
+max-level: 50
+
+xp-gain-methods:
+  - id: melee_attack
+    multiplier: 0.5
+    conditions: [ ]
+
+level-placeholders:
+  - id: "damage_bonus"
+    value: "ceil(%level% / 10)"
+
+effects-description:
+  1:
+    - "&8» &fGives &a+%damage_bonus%&f Strength"
+
+rewards-description: { }
+
+level-up-messages: { }
+
+level-up-effects: [ ]
+
+effects:
+  # Perk 1 (Lv 1): +Strength (damage), scales 1 -> 5 over levels 1-50
+  - id: damage_buff
+    args:
+      amount: "ceil(%level% / 10)"
+
+conditions: [ ]
+
+spawn-egg:
+  enabled: false
+  item: allay_spawn_egg unbreaking:1 hide_enchants
+  name: "&fYuji&r Pet Spawn Egg"
+  lore:
+    - ""
+    - "&fCommon Pet"
+    - ""
+    - "&8&oPlace on the ground to"
+    - "&8&ounlock the &r&fYuji&8&o pet!"
+  craftable: false
+  recipe: [ ]
