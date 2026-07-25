@@ -129,6 +129,9 @@ class PetDisplay(
         trackedEntities.remove(player.uniqueId)
     }
 
+    fun isHidden(player: Player): Boolean =
+        isPetHidden[player.uniqueId] ?: false
+
     fun togglePetVisibility(player: Player) {
         val uuid = player.uniqueId
         val currentlyHidden = isPetHidden[uuid] ?: false

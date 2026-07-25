@@ -52,6 +52,19 @@ object PetsGUI {
                     .build()
         }
 
+        val togglePetItemBuilder = { player: Player, _: Menu ->
+            val path = if (plugin.petDisplay.isHidden(player)) {
+                "gui.toggle.show-pet"
+            } else {
+                "gui.toggle.hide-pet"
+            }
+
+            ItemStackBuilder(Items.lookup(plugin.configYml.getString("$path.item")))
+                .setDisplayName(plugin.configYml.getFormattedString("$path.name"))
+                .addLoreLines(plugin.configYml.getFormattedStrings("$path.lore"))
+                .build()
+        }
+
         val petIconBuilder = { player: Player, menu: Menu, index: Int ->
             val page = menu.getPage(player)
 
@@ -244,14 +257,10 @@ object PetsGUI {
             )
 
             setSlot(
-                plugin.configYml.getInt("gui.show-pet.location.row"),
-                plugin.configYml.getInt("gui.show-pet.location.column"),
-                slot(
-                    ItemStackBuilder(Items.lookup(plugin.configYml.getString("gui.show-pet.item")))
-                        .setDisplayName(plugin.configYml.getString("gui.show-pet.name"))
-                        .build()
-                ) {
-                    onLeftClick {event, _ ->
+                plugin.configYml.getInt("gui.toggle.location.row"),
+                plugin.configYml.getInt("gui.toggle.location.column"),
+                slot(togglePetItemBuilder) {
+                    onLeftClick { event, _ ->
                         val player = event.whoClicked as Player
                         plugin.petDisplay.togglePetVisibility(player)
                     }
