@@ -145,7 +145,7 @@ class Pet(
 
     private val levelXpRequirements = listOf(0) + config.getInts("level-xp-requirements")
 
-    val maxLevel = config.getIntOrNull("max-level") ?: levelXpRequirements?.size ?: Int.MAX_VALUE
+    val maxLevel = config.getIntOrNull("max-level") ?: levelXpRequirements.size ?: Int.MAX_VALUE
 
     val levelGUI = PetLevelGUI(plugin, this)
 
@@ -170,7 +170,7 @@ class Pet(
             LevelPlaceholder(
                 sub.getString("id")
             ) {
-                NumberUtils.evaluateExpression(
+                evaluateExpression(
                     sub.getString("value")
                         .replace("%level%", it.toString())
                 )
@@ -182,7 +182,7 @@ class Pet(
     }
 
     init {
-        if (xpFormula == null && levelXpRequirements == null) {
+        if (xpFormula == null && levelXpRequirements.isEmpty()) {
             throw InvalidConfigurationException("Pet $id has no requirements or xp formula")
         }
 
@@ -204,6 +204,7 @@ class Pet(
             ViolationContext(plugin, "Pet $id")
         )
 
+        @Suppress("DEPRECATION")
         manageLevelCommands(config)
 
         PlayerPlaceholder(
@@ -564,6 +565,7 @@ val OfflinePlayer.activePetLevel: PetLevel?
         return this.getPetLevelObject(active)
     }
 
+@Suppress("unused")
 var OfflinePlayer.shouldHidePet: Boolean
     get() = this.profile.read(shouldHidePetKey)
     set(value) = this.profile.write(shouldHidePetKey, value)

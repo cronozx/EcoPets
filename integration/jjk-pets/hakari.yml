@@ -1,0 +1,94 @@
+# Rarity: Mythical (&c)
+name: "&cHakari"
+description: "&cMythical Pet &8| &8&oLevel up by dealing melee damage"
+
+entity-texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0="
+icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0=
+
+# Placeholder head texture - replace with the real Hakari skin.
+
+xp-formula: "(%level% ^ 2) * 500"
+max-level: 50
+
+xp-gain-methods:
+  - id: melee_attack
+    multiplier: 0.5
+    conditions: [ ]
+
+level-placeholders: [ ]
+
+effects-description:
+  1:
+    - "&8» &cEarns &a10,000 coins&c every hour"
+  25:
+    - "&8» &cEarns &a10,000 coins&c every hour"
+    - "&8» &c25% chance on kill to earn bonus coins"
+  50:
+    - "&8» &cEarns &a10,000 coins&c every hour"
+    - "&8» &c25% chance on kill to earn bonus coins"
+    - "&8» &cDoubles mob drops"
+
+rewards-description: { }
+
+level-up-messages: { }
+
+level-up-effects: [ ]
+
+# NOTE: give_money requires an economy provider registered with eco (e.g. Vault
+# + a Vault-compatible economy plugin such as EssentialsX). Without one, the
+# give_money effects below silently do nothing.
+effects:
+  # Perk 1 (Lv 1): +10,000 coins every hour.
+  # static_72000 = every 72000 ticks (20 ticks/s * 3600s = 1 hour).
+  - id: give_money
+    args:
+      amount: "10000"
+    triggers:
+      - static_72000
+  # Perk 2 (Lv 25+): 25% chance on kill to earn bonus coins.
+  # RANDOMNESS NOTE: libreforge/eco expressions have no rand()/random() function
+  # or placeholder, so a "random 1%-100% multiplier of a 100 coin base" is NOT
+  # expressible. We use the expected value instead: the mean of a uniform 1%-100%
+  # multiplier is ~50.5%, i.e. ~50 coins of the 100 coin base per proc.
+  - id: give_money
+    args:
+      amount: "50"
+    triggers:
+      - kill
+    chance: 25
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: hakari
+          level: 25
+  # Perk 3 (Lv 50): double mob drops.
+  # multiply_drops only edits EditableDropEvent triggers: entity_item_drop (mob
+  # drops) and block_item_drop (block drops); it does NOT work on mine_block.
+  # ADAPTATION: the task said "chance 1"; chance is a 0-100 percentage (verified),
+  # so a doubling capstone uses chance: 100 (guaranteed) rather than 1 (= 1%).
+  - id: multiply_drops
+    args:
+      multiplier: 2
+    triggers:
+      - entity_item_drop
+    chance: 100
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: hakari
+          level: 50
+
+conditions: [ ]
+
+spawn-egg:
+  enabled: false
+  item: piglin_spawn_egg unbreaking:1 hide_enchants
+  name: "&cHakari&r Pet Spawn Egg"
+  lore:
+    - ""
+    - "&cMythical Pet"
+    - ""
+    - "&8&oPlace on the ground to"
+    - "&8&ounlock the &r&cHakari&8&o pet!"
+  craftable: false
+  recipe: [ ]

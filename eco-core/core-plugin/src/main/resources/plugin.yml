@@ -1,13 +1,16 @@
 name: ${pluginName}
 version: ${version}
 main: com.willfp.ecopets.EcoPetsPlugin
-api-version: 1.17
+api-version: 1.21.8
 authors: [ Auxilor ]
 website: willfp.com
 depend:
   - eco
 softdepend:
   - libreforge
+  - EcoSkills
+loadbefore:
+  - Nexo
 commands:
   ecopets:
     description: Base Command

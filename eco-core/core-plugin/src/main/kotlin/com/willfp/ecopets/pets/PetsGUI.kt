@@ -1,6 +1,5 @@
 package com.willfp.ecopets.pets
 
-import com.willfp.eco.core.config.updating.ConfigUpdater
 import com.willfp.eco.core.drops.DropQueue
 import com.willfp.eco.core.gui.menu
 import com.willfp.eco.core.gui.menu.Menu
@@ -12,9 +11,9 @@ import com.willfp.eco.core.gui.slot.FillerMask
 import com.willfp.eco.core.gui.slot.MaskItems
 import com.willfp.eco.core.items.Items
 import com.willfp.eco.core.items.builder.ItemStackBuilder
+import com.willfp.eco.util.SoundUtils
 import com.willfp.ecopets.EcoPetsPlugin
 import org.bukkit.Material
-import org.bukkit.Sound
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import kotlin.math.ceil
@@ -26,7 +25,6 @@ object PetsGUI {
     private val petAreaSlots = mutableListOf<Pair<Int, Int>>()
 
     @JvmStatic
-    @ConfigUpdater
     fun update(plugin: EcoPetsPlugin) {
         val topLeftRow = plugin.configYml.getInt("gui.pet-area.top-left.row")
         val topLeftColumn = plugin.configYml.getInt("gui.pet-area.top-left.column")
@@ -52,6 +50,19 @@ object PetsGUI {
                     .setDisplayName(plugin.configYml.getFormattedString("gui.pet-info.no-active.name"))
                     .addLoreLines(plugin.configYml.getFormattedStrings("gui.pet-info.no-active.lore"))
                     .build()
+        }
+
+        val togglePetItemBuilder = { player: Player, _: Menu ->
+            val path = if (plugin.petDisplay.isHidden(player)) {
+                "gui.toggle.show-pet"
+            } else {
+                "gui.toggle.hide-pet"
+            }
+
+            ItemStackBuilder(Items.lookup(plugin.configYml.getString("$path.item")))
+                .setDisplayName(plugin.configYml.getFormattedString("$path.name"))
+                .addLoreLines(plugin.configYml.getFormattedStrings("$path.lore"))
+                .build()
         }
 
         val petIconBuilder = { player: Player, menu: Menu, index: Int ->
@@ -108,12 +119,15 @@ object PetsGUI {
                             player.activePet = pet
                         }
 
-                        player.playSound(
-                            player.location,
-                            Sound.valueOf(plugin.configYml.getString("gui.pet-icon.click.sound").uppercase()),
-                            1f,
-                            plugin.configYml.getDouble("gui.pet-icon.click.pitch").toFloat()
-                        )
+                        val sound = SoundUtils.getSound(plugin.configYml.getString("gui.pet-icon.click.sound"))
+                        if (sound != null) {
+                            player.playSound(
+                                player.location,
+                                sound,
+                                1f,
+                                plugin.configYml.getDouble("gui.pet-icon.click.pitch").toFloat()
+                            )
+                        }
                     }
 
                     onRightClick { event, _, _ ->
@@ -212,7 +226,7 @@ object PetsGUI {
                     onRightClick { event, _, _ ->
                         val player = event.whoClicked as Player
 
-                        player.activePet = null;
+                        player.activePet = null
                     }
                 }
             )
@@ -243,14 +257,10 @@ object PetsGUI {
             )
 
             setSlot(
-                plugin.configYml.getInt("gui.show-pet.location.row"),
-                plugin.configYml.getInt("gui.show-pet.location.column"),
-                slot(
-                    ItemStackBuilder(Items.lookup(plugin.configYml.getString("gui.show-pet.item")))
-                        .setDisplayName(plugin.configYml.getString("gui.show-pet.name"))
-                        .build()
-                ) {
-                    onLeftClick {event, _ ->
+                plugin.configYml.getInt("gui.toggle.location.row"),
+                plugin.configYml.getInt("gui.toggle.location.column"),
+                slot(togglePetItemBuilder) {
+                    onLeftClick { event, _ ->
                         val player = event.whoClicked as Player
                         plugin.petDisplay.togglePetVisibility(player)
                     }

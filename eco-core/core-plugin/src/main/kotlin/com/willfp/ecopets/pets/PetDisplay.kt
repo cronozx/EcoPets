@@ -5,7 +5,7 @@ import com.willfp.eco.util.NumberUtils
 import com.willfp.eco.util.formatEco
 import org.bukkit.Bukkit
 import org.bukkit.Location
-import org.bukkit.entity.ArmorStand
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -82,7 +82,7 @@ class PetDisplay(
         return player.eyeLocation.clone().add(offset)
     }
 
-    private fun getOrNew(player: Player): ArmorStand? {
+    private fun getOrNew(player: Player): Entity? {
         if (player.isInvisible) {
             return null
         }
@@ -129,6 +129,9 @@ class PetDisplay(
         trackedEntities.remove(player.uniqueId)
     }
 
+    fun isHidden(player: Player): Boolean =
+        isPetHidden[player.uniqueId] ?: false
+
     fun togglePetVisibility(player: Player) {
         val uuid = player.uniqueId
         val currentlyHidden = isPetHidden[uuid] ?: false
@@ -155,7 +158,7 @@ class PetDisplay(
     }
 
     private data class PetArmorStand(
-        val stand: ArmorStand,
+        val stand: Entity,
         val pet: Pet
     )
 }

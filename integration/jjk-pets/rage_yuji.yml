@@ -1,0 +1,78 @@
+# Rarity: Legendary (&6)
+name: "&6Rage Yuji"
+description: "&6Legendary Pet &8| &8&oLevel up by dealing melee damage"
+
+entity-texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0="
+icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0=
+
+# Placeholder head texture - replace with the real Rage Yuji skin.
+
+xp-formula: "(%level% ^ 2) * 500"
+max-level: 50
+
+xp-gain-methods:
+  - id: melee_attack
+    multiplier: 0.5
+    conditions: [ ]
+
+level-placeholders:
+  - id: "damage_bonus"
+    value: "round(5 + (%level% - 1) * 10 / 49)"
+  - id: "health_bonus"
+    value: "round(10 + (%level% - 25) * 10 / 25)"
+
+effects-description:
+  1:
+    - "&8» &6Gives &a+%damage_bonus%&6 Strength"
+  25:
+    - "&8» &6Gives &a+%damage_bonus%&6 Strength"
+    - "&8» &6Gives &a+%health_bonus%&6 max health"
+  50:
+    - "&8» &6Gives &a+%damage_bonus%&6 Strength"
+    - "&8» &6Gives &a+%health_bonus%&6 max health"
+    - "&8» &6Gives &a+25&6 Black Flash Damage"
+
+rewards-description: { }
+
+level-up-messages: { }
+
+level-up-effects: [ ]
+
+effects:
+  # Perk 1 (Lv 1): +Strength, scales 5 -> 15 over levels 1-50
+  - id: damage_buff
+    args:
+      amount: "round(5 + (%level% - 1) * 10 / 49)"
+  # Perk 2 (Lv 25+): +Max Health, scales 10 -> 20 over levels 25-50
+  - id: health_buff
+    args:
+      amount: "round(10 + (%level% - 25) * 10 / 25)"
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: rage_yuji
+          level: 25
+  # Perk 3 (Lv 50): +25 Black Flash Damage
+  - id: black_flash_damage_buff
+    args:
+      amount: "25"
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: rage_yuji
+          level: 50
+
+conditions: [ ]
+
+spawn-egg:
+  enabled: false
+  item: allay_spawn_egg unbreaking:1 hide_enchants
+  name: "&6Rage Yuji&r Pet Spawn Egg"
+  lore:
+    - ""
+    - "&6Legendary Pet"
+    - ""
+    - "&8&oPlace on the ground to"
+    - "&8&ounlock the &r&6Rage Yuji&8&o pet!"
+  craftable: false
+  recipe: [ ]

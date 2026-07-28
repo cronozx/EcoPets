@@ -1,0 +1,68 @@
+# Rarity: Rare (&9)
+name: "&9Megumi"
+description: "&9Rare Pet &8| &7(Coming Soon) &8&oLevel up by dealing melee damage"
+
+entity-texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0="
+icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTA5NWZjYzFlM2Q3Y2JkMzUwZjE5YjM4OTQ5OGFiOGJiOTZjNjVhZDE4NWQzNDU5MjA2N2E3ZDAzM2FjNDhkZSJ9fX0=
+
+# Placeholder head texture - replace with the real Megumi skin.
+
+xp-formula: "(%level% ^ 2) * 500"
+max-level: 50
+
+xp-gain-methods:
+  - id: melee_attack
+    multiplier: 0.5
+    conditions: [ ]
+
+level-placeholders:
+  - id: "cursed_energy_bonus"
+    value: "ceil(%level% / 2)"
+  - id: "shikigami_damage_bonus"
+    value: "round(1 + (%level% - 25) * 24 / 25)"
+
+effects-description:
+  1:
+    - "&7(Coming Soon)"
+    - "&8» &9Gives &a+%cursed_energy_bonus%&9 Cursed Energy"
+  25:
+    - "&7(Coming Soon)"
+    - "&8» &9Gives &a+%cursed_energy_bonus%&9 Cursed Energy"
+    - "&8» &9Gives &a+%shikigami_damage_bonus%&9 Shikigami Damage"
+
+rewards-description: { }
+
+level-up-messages: { }
+
+level-up-effects: [ ]
+
+effects:
+  # Perk 1 (Lv 1): +Cursed Energy, scales 1 -> 25 over levels 1-50
+  - id: cursed_energy_buff
+    args:
+      amount: "ceil(%level% / 2)"
+  # Perk 2 (Lv 25+): +Shikigami Damage, scales 1 -> 25 over levels 25-50
+  - id: shikigami_damage_buff
+    args:
+      amount: "round(1 + (%level% - 25) * 24 / 25)"
+    conditions:
+      - id: has_pet_level
+        args:
+          pet: megumi
+          level: 25
+
+conditions: [ ]
+
+spawn-egg:
+  enabled: false
+  item: wolf_spawn_egg unbreaking:1 hide_enchants
+  name: "&9Megumi&r Pet Spawn Egg"
+  lore:
+    - ""
+    - "&9Rare Pet"
+    - "&7(Coming Soon)"
+    - ""
+    - "&8&oPlace on the ground to"
+    - "&8&ounlock the &r&9Megumi&8&o pet!"
+  craftable: false
+  recipe: [ ]
