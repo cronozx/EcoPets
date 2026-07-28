@@ -9,8 +9,6 @@ depend:
 softdepend:
   - libreforge
   - EcoSkills
-loadbefore:
-  - Nexo
 commands:
   ecopets:
     description: Base Command
