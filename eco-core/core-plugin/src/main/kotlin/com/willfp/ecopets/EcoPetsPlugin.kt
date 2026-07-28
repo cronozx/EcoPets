@@ -1,39 +1,62 @@
 package com.willfp.ecopets
 
+import com.willfp.eco.core.bstats.EcoMetricsChart
 import com.willfp.eco.core.command.impl.PluginCommand
 import com.willfp.eco.core.integrations.IntegrationLoader
+import com.willfp.eco.core.items.Items
 import com.willfp.eco.core.placeholder.PlayerPlaceholder
+import com.willfp.eco.util.StringUtils
 import com.willfp.ecopets.commands.CommandEcoPets
 import com.willfp.ecopets.commands.CommandPets
+import com.willfp.ecopets.items.ArgParserPetLevel
+import com.willfp.ecopets.items.ArgParserPetXp
 import com.willfp.ecopets.libreforge.ConditionHasActivePet
 import com.willfp.ecopets.libreforge.ConditionHasPet
 import com.willfp.ecopets.libreforge.ConditionHasPetLevel
-import com.willfp.ecopets.libreforge.EffectStatBuff
+import com.willfp.ecopets.libreforge.EffectActivatePet
+import com.willfp.ecopets.libreforge.EffectDeactivatePet
 import com.willfp.ecopets.libreforge.EffectGivePetXp
 import com.willfp.ecopets.libreforge.EffectPetXpMultiplier
+import com.willfp.ecopets.libreforge.EffectStatBuff
 import com.willfp.ecopets.libreforge.FilterPet
+import com.willfp.ecopets.libreforge.MutatorPlayerToPet
+import com.willfp.ecopets.libreforge.MutatorPlayerToPetLocation
 import com.willfp.ecopets.libreforge.TriggerGainPetXp
 import com.willfp.ecopets.libreforge.TriggerLevelUpPet
-import com.willfp.ecopets.pets.*
+import com.willfp.ecopets.libreforge.TriggerPetActivate
+import com.willfp.ecopets.libreforge.TriggerPetDeactivate
+import com.willfp.ecopets.pets.DiscoverRecipeListener
+import com.willfp.ecopets.pets.PetDisplay
+import com.willfp.ecopets.pets.PetLevelListener
+import com.willfp.ecopets.pets.Pets
+import com.willfp.ecopets.pets.PetsGUI
+import com.willfp.ecopets.pets.SpawnEggHandler
+import com.willfp.ecopets.pets.activePet
+import com.willfp.ecopets.pets.activePetLevel
 import com.willfp.ecopets.pets.entity.ModelEnginePetEntity
 import com.willfp.ecopets.pets.entity.PetEntity
+import com.willfp.ecopets.pets.hasPet
 import com.willfp.libreforge.SimpleProvidedHolder
 import com.willfp.libreforge.conditions.Conditions
 import com.willfp.libreforge.effects.Effects
 import com.willfp.libreforge.filters.Filters
 import com.willfp.libreforge.loader.LibreforgePlugin
 import com.willfp.libreforge.loader.configs.ConfigCategory
+import com.willfp.libreforge.mutators.Mutators
 import com.willfp.libreforge.registerSpecificHolderProvider
 import com.willfp.libreforge.triggers.Triggers
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.Listener
 
+internal lateinit var plugin: EcoPetsPlugin
+    private set
+
 class EcoPetsPlugin : LibreforgePlugin() {
-    val petDisplay = PetDisplay(this)
+    private val petDisplay = PetDisplay
 
     init {
-        instance = this
+        plugin = this
 
         // Pin eco's bundled Kotlin stdlib onto our classloader while we're still being
         // constructed. Paper exposes a plugin's Maven libraries to other plugins during
@@ -62,6 +85,8 @@ class EcoPetsPlugin : LibreforgePlugin() {
         Conditions.register(ConditionHasPet)
         Effects.register(EffectPetXpMultiplier)
         Effects.register(EffectGivePetXp)
+        Effects.register(EffectActivatePet)
+        Effects.register(EffectDeactivatePet)
 
         // Only register EcoSkills-dependent effects when EcoSkills is present.
         if (Bukkit.getPluginManager().isPluginEnabled("EcoSkills")) {
@@ -80,9 +105,17 @@ class EcoPetsPlugin : LibreforgePlugin() {
             Effects.register(EffectStatBuff("shikigami_damage_buff", "shikigami_damage"))
             Effects.register(EffectStatBuff("black_flash_damage_buff", "black_flash_damage"))
         }
+
         Triggers.register(TriggerGainPetXp)
         Triggers.register(TriggerLevelUpPet)
+        Triggers.register(TriggerPetActivate)
+        Triggers.register(TriggerPetDeactivate)
         Filters.register(FilterPet)
+        Mutators.register(MutatorPlayerToPet)
+        Mutators.register(MutatorPlayerToPetLocation)
+
+        Items.registerArgParser(ArgParserPetLevel)
+        Items.registerArgParser(ArgParserPetXp)
 
         registerSpecificHolderProvider<Player> {
             it.activePetLevel?.let { p ->
@@ -114,7 +147,22 @@ class EcoPetsPlugin : LibreforgePlugin() {
     }
 
     override fun handleReload() {
-        PetsGUI.update(this)
+        PetsGUI.update()
+
+        this.scheduler.runTimer(20, 20) {
+            if (this.configYml.getBool("auto-deactivate-on-condition-fail")) {
+                for (player in Bukkit.getOnlinePlayers()) {
+                    val activePet = player.activePet ?: continue
+                    if (!activePet.canActivate(player)) {
+                        player.activePet = null
+                        player.sendMessage(
+                            this.langYml.getMessage("pet-auto-deactivated", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)
+                                .replace("%pet%", activePet.name)
+                        )
+                    }
+                }
+            }
+        }
 
         if (!this.configYml.getBool("pet-entity.enabled")) {
             return
@@ -133,7 +181,7 @@ class EcoPetsPlugin : LibreforgePlugin() {
         return listOf(
             IntegrationLoader("ModelEngine") {
                 PetEntity.registerPetEntity("modelengine") { pet, id ->
-                    ModelEnginePetEntity(pet, id, this)
+                    ModelEnginePetEntity(pet, id)
                 }
             }
         )
@@ -141,26 +189,33 @@ class EcoPetsPlugin : LibreforgePlugin() {
 
     override fun loadPluginCommands(): List<PluginCommand> {
         return listOf(
-            CommandEcoPets(this),
-            CommandPets(this)
+            CommandEcoPets,
+            CommandPets
         )
     }
 
     override fun loadListeners(): List<Listener> {
         return listOf(
-            PetLevelListener(this),
-            SpawnEggHandler(this),
+            PetLevelListener,
+            SpawnEggHandler,
             petDisplay,
-            DiscoverRecipeListener(this),
+            DiscoverRecipeListener
         )
     }
 
-    companion object {
-        @JvmStatic
-        lateinit var instance: EcoPetsPlugin
-    }
+    override fun getCustomCharts() = listOf(
+        EcoMetricsChart.SingleLine("total_pets") { Pets.values().size },
+        EcoMetricsChart.SimplePie("pet_entity_enabled") {
+            if (configYml.getBool("pet-entity.enabled")) "enabled" else "disabled"
+        },
+        EcoMetricsChart.SimplePie("pet_hologram_enabled") {
+            if (configYml.getBool("pet-entity.show-hologram")) "enabled" else "disabled"
+        },
+        EcoMetricsChart.SimplePie("auto_deactivate_on_fail") {
+            if (configYml.getBool("auto-deactivate-on-condition-fail")) "enabled" else "disabled"
+        },
+        EcoMetricsChart.SimplePie("level_up_messages") {
+            if (configYml.getBool("level-up.message.enabled")) "enabled" else "disabled"
+        }
+    )
 }
-
-val plugin: EcoPetsPlugin
-    get() = EcoPetsPlugin.instance
-

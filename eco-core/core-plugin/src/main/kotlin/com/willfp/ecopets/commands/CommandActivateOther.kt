@@ -1,17 +1,22 @@
 package com.willfp.ecopets.commands
 
-import com.willfp.eco.core.EcoPlugin
 import com.willfp.eco.core.command.impl.Subcommand
 import com.willfp.eco.util.StringUtils
+import com.willfp.ecopets.api.event.PlayerPetSwapEvent
 import com.willfp.ecopets.pets.Pets
 import com.willfp.ecopets.pets.activePet
 import com.willfp.ecopets.pets.hasPet
+import com.willfp.ecopets.plugin
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
-class CommandActivateOther(plugin: EcoPlugin) :
-    Subcommand(plugin, "activateother", "ecopets.command.activateother", false) {
+object CommandActivateOther : Subcommand(
+    plugin,
+    "activate",
+    "ecopets.command.activateother",
+    false
+) {
     override fun onExecute(sender: CommandSender, args: List<String>) {
         if (args.isEmpty()) {
             sender.sendMessage(plugin.langYml.getMessage("needs-player"))
@@ -67,6 +72,14 @@ class CommandActivateOther(plugin: EcoPlugin) :
                 .replace("%pet%", pet.name)
                 .replace("%player%", playerName)
         )
+        player.activePet?.let { oldPet ->
+            val event = PlayerPetSwapEvent(player, pet, oldPet)
+            Bukkit.getServer().pluginManager.callEvent(event)
+            if (event.isCancelled) {
+                sender.sendMessage(plugin.langYml.getMessage("cancelled-swap-other"))
+                return
+            }
+        }
         player.activePet = pet
     }
 

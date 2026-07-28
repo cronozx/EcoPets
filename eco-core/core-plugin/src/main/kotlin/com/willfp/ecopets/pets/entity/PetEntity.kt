@@ -1,7 +1,5 @@
 package com.willfp.ecopets.pets.entity
 
-import com.willfp.eco.core.EcoPlugin
-import com.willfp.ecopets.EcoPetsPlugin
 import com.willfp.ecopets.pets.Pet
 import com.willfp.ecopets.plugin
 import org.bukkit.Location
@@ -9,7 +7,12 @@ import org.bukkit.attribute.Attribute
 import org.bukkit.entity.ArmorStand
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
+import org.bukkit.entity.ItemDisplay
 import org.bukkit.inventory.EquipmentSlot
+import org.bukkit.inventory.ItemStack
+import org.bukkit.Material
+import com.willfp.eco.core.items.Items
+import com.willfp.eco.core.recipe.parts.EmptyTestableItem
 
 abstract class PetEntity(
     val pet: Pet
@@ -19,18 +22,22 @@ abstract class PetEntity(
     companion object {
         private val registrations = mutableMapOf<String, (Pet, String) -> PetEntity>()
 
+        init {
+            registrations["item"] = ::itemPetEntity
+        }
+
         @JvmStatic
         fun registerPetEntity(id: String, parse: (Pet, String) -> PetEntity) {
             registrations[id] = parse
         }
 
         @JvmStatic
-        fun create(plugin: EcoPetsPlugin, pet: Pet): PetEntity {
+        fun create(pet: Pet): PetEntity {
             val texture = pet.entityTexture
 
             if (!texture.contains(":")) {
                 if (plugin.configYml.getBool("pet-entity.item-display.enabled")) {
-                    return ItemDisplayPetEntity(pet, plugin)
+                    return ItemDisplayPetEntity(pet)
                 }
                 return SkullPetEntity(pet)
             }
@@ -42,7 +49,7 @@ abstract class PetEntity(
     }
 }
 
-private fun ArmorStand.applyScale(plugin: EcoPlugin, isSkull: Boolean) {
+private fun ArmorStand.applyScale(isSkull: Boolean) {
     if (!isSkull) return // Only apply scale if it's a skull
 
     val scale = plugin.configYml.getDouble("pet-entity.scale")
@@ -81,9 +88,50 @@ internal fun emptyArmorStandAt(location: Location, pet: Pet, isSkull: Boolean): 
         @Suppress("DEPRECATION")
         customName = pet.name
 
-        applyScale(plugin, isSkull)
+        applyScale(isSkull)
 
     }
 
     return stand
+}
+
+internal fun lookupItem(id: String): ItemStack {
+    val lookup = Items.lookup(id)
+    if (lookup is EmptyTestableItem) {
+        return ItemStack(Material.BARRIER)
+    }
+    return lookup.item ?: ItemStack(Material.BARRIER)
+}
+
+private fun itemPetEntity(pet: Pet, itemLookup: String): PetEntity = object : PetEntity(pet) {
+    override fun spawn(location: Location): Entity {
+        val item = lookupItem(itemLookup)
+        return if (plugin.configYml.getBool("pet-entity.item-display.enabled")) {
+            spawnAsItemDisplay(location, item)
+        } else {
+            spawnAsArmorStand(location, item)
+        }
+    }
+
+    private fun spawnAsItemDisplay(location: Location, item: ItemStack): ItemDisplay {
+        return location.world!!.spawn(location, ItemDisplay::class.java) {
+            it.setItemStack(item)
+            it.isCustomNameVisible = true
+            it.customName = pet.name
+            it.teleportDuration = plugin.configYml.getInt("pet-entity.item-display.teleport-duration", 3)
+
+            val scale = plugin.configYml.getDouble("pet-entity.scale")
+            if (scale in 0.0625..16.0) {
+                val transform = it.transformation
+                transform.scale.set(scale, scale, scale)
+                it.transformation = transform
+            }
+        }
+    }
+
+    private fun spawnAsArmorStand(location: Location, item: ItemStack): Entity {
+        val stand = emptyArmorStandAt(location, pet, isSkull = true)
+        stand.equipment.helmet = item
+        return stand
+    }
 }

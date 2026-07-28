@@ -1,19 +1,21 @@
 package com.willfp.ecopets.libreforge
 
 import com.willfp.eco.core.config.interfaces.Config
-import com.willfp.ecopets.api.EcoPetsAPI
-import com.willfp.ecopets.pets.Pets
 import com.willfp.ecopets.pets.activePet
-import com.willfp.ecopets.pets.hasPet
 import com.willfp.libreforge.NoCompileData
-import com.willfp.libreforge.arguments
 import com.willfp.libreforge.effects.Effect
-import com.willfp.libreforge.getFormattedString
-import com.willfp.libreforge.getFormattedStrings
 import com.willfp.libreforge.triggers.TriggerData
 import com.willfp.libreforge.triggers.TriggerParameter
 
 object EffectDeactivatePet : Effect<NoCompileData>("deactivate_pet") {
+    override val description = "Removes the player's currently active pet, if they have one active."
+
+    override val categories = setOf("player")
+
+    override val additionalInfo = listOf(
+        "Has no effect if the player has no active pet."
+    )
+
     override val parameters = setOf(
         TriggerParameter.PLAYER
     )

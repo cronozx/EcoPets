@@ -1,10 +1,10 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+﻿import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    java
-    `java-library`
-    `maven-publish`
     kotlin("jvm") version "2.3.0"
+    id("java")
+    id("java-library")
+    id("maven-publish")
     id("com.gradleup.shadow") version "9.3.1"
     id("com.willfp.libreforge-gradle-plugin") version "2.0.0"
 }
@@ -22,6 +22,58 @@ dependencies {
     project.project(project(":eco-core").path).subprojects {
         implementation(this)
     }
+}
+
+java {
+    withJavadocJar()
+}
+
+publishing {
+    publications {
+        // maven-private: only the shaded jar
+        create<MavenPublication>("private") {
+            artifactId = rootProject.name
+        }
+        // maven-releases + GitHub: full set (none, all, sources, javadoc)
+        create<MavenPublication>("release") {
+            artifactId = rootProject.name
+            from(components["java"])
+        }
+    }
+    repositories {
+        maven {
+            name = "Auxilor"
+            url = uri("https://repo.auxilor.io/repository/maven-private/")
+            credentials {
+                username = System.getenv("MAVEN_USERNAME")
+                password = System.getenv("MAVEN_PASSWORD")
+            }
+        }
+        maven {
+            name = "AuxilorReleases"
+            url = uri("https://repo.auxilor.io/repository/maven-releases/")
+            credentials {
+                username = System.getenv("MAVEN_USERNAME")
+                password = System.getenv("MAVEN_PASSWORD")
+            }
+        }
+    }
+}
+
+afterEvaluate {
+    publishing.publications.named<MavenPublication>("private") {
+        artifact(tasks.named("libreforgeJar"))
+    }
+}
+
+tasks.matching { it.name.startsWith("generatePomFileFor") }.configureEach {
+    mustRunAfter(tasks.named("clean"))
+}
+tasks.register("publishToAuxilor") {
+    dependsOn(
+        "publishPrivatePublicationToAuxilorRepository",
+        "publishReleasePublicationToAuxilorReleasesRepository",
+    )
 }
 
 allprojects {
@@ -54,7 +106,6 @@ allprojects {
     tasks {
         shadowJar {
             exclude("META-INF/**")
-
             relocate("com.willfp.libreforge.loader", "com.willfp.ecopets.libreforge.loader")
             relocate("com.willfp.ecomponent", "com.willfp.ecopets.ecomponent")
             relocate("com.willfp.modelenginebridge", "com.willfp.ecopets.modelenginebridge")
