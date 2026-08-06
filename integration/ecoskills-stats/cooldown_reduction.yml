@@ -1,0 +1,18 @@
+name: "&e⏳ Cooldown Reduction"
+placeholder: "%level%"
+description: "&8Reduces ability cooldowns by &a%placeholder%%"
+
+gui:
+  enabled: false
+
+  position:
+    row: 4
+    column: 4
+
+  icon: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOWNhYTc0NDZiZTg3NGJmMWExNGVkMWZjZWZjYzBhMDkyMzM2YzFiZjViZjQ2NWU5ZDI1NGRlZTM0YWZlYTc5In19fQ==
+
+# Pure data stat - no vanilla attribute effects. Read externally via
+# %ecoskills_cooldown_reduction%.
+effects: [ ]
+
+conditions: [ ]

@@ -89,6 +89,7 @@ effects:
       - melee_attack
 
 conditions: [ ]
+activate-conditions: [ ]
 
 spawn-egg:
   enabled: true
@@ -101,3 +102,4 @@ spawn-egg:
   craftable: false
   recipe: [ ]
   recipe-permission: ecopets.craft.tiger
+  withdrawable: true

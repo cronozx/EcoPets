@@ -77,7 +77,6 @@ level-up-messages:
   1:
     - "&8» &8Gives a &a+%ignite_chance%%&8 chance to set enemy on fire"
 
-level-commands: [ ]
 
 effects:
   - id: ignite
@@ -89,6 +88,7 @@ effects:
       - melee_attack
 
 conditions: [ ]
+activate-conditions: [ ]
 
 spawn-egg:
   enabled: true # If the pet should have a spawn egg
@@ -101,3 +101,4 @@ spawn-egg:
   craftable: false
   recipe: [ ]
   recipe-permission: ecopets.craft.mancubus
+  withdrawable: true

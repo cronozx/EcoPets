@@ -1,13 +1,14 @@
 name: ${pluginName}
 version: ${version}
 main: com.willfp.ecopets.EcoPetsPlugin
-api-version: 1.17
+api-version: 1.21.8
 authors: [ Auxilor ]
 website: willfp.com
 depend:
   - eco
 softdepend:
   - libreforge
+  - EcoSkills
 commands:
   ecopets:
     description: Base Command
@@ -33,12 +34,15 @@ permissions:
       ecopets.command.reload: true
       ecopets.command.pets: true
       ecopets.command.give: true
+      ecopets.command.take: true
       ecopets.command.giveegg: true
       ecopets.command.givexp: true
       ecopets.command.givecurrentxp: true
       ecopets.command.reset: true
       ecopets.command.activate: true
       ecopets.command.deactivate: true
+      ecopets.command.activateother: true
+      ecopets.command.deactivateother: true
 
   ecopets.command.reload:
     description: Allows reloading the config
@@ -51,6 +55,9 @@ permissions:
     default: true
   ecopets.command.give:
     description: Allows the use of /ecopets give.
+    default: op
+  ecopets.command.take:
+    description: Allows the use of /ecopets take.
     default: op
   ecopets.command.giveegg:
     description: Allows the use of /ecopets giveegg.
@@ -69,6 +76,12 @@ permissions:
     default: true
   ecopets.command.deactivate:
     description: Allows the use of /pets deactivate.
+    default: true
+  ecopets.command.activateother:
+    description: Allows the use of /ecopets activateother.
+    default: true
+  ecopets.command.deactivateother:
+    description: Allows the use of /ecopets deactivateother.
     default: true
 
   ecopets.xpmultiplier.50percent:

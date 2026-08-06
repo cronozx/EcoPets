@@ -1,18 +1,14 @@
 package com.willfp.ecopets.pets
 
-import com.willfp.eco.core.EcoPlugin
-import org.bukkit.entity.Player
+import com.willfp.eco.util.StringUtils
+import com.willfp.ecopets.plugin
 import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
-import org.bukkit.event.block.Action
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.EquipmentSlot
-import org.bukkit.persistence.PersistentDataType
 
-class SpawnEggHandler(
-    private val plugin: EcoPlugin
-) : Listener {
+object SpawnEggHandler : Listener {
     @EventHandler(
         ignoreCancelled = true
     )
@@ -25,35 +21,36 @@ class SpawnEggHandler(
 
         val item = event.item ?: return
         val pet = item.petEgg ?: return
-        val levelKey = plugin.namespacedKeyFactory.create("${pet.id}_egg_level")
-        val level = item.itemMeta.persistentDataContainer.get(levelKey, PersistentDataType.INTEGER)
-        val xpKey = plugin.namespacedKeyFactory.create("${pet.id}_egg_xp")
-        val xp = item.itemMeta.persistentDataContainer.get(xpKey, PersistentDataType.DOUBLE)
 
         event.isCancelled = true
         event.setUseItemInHand(Event.Result.DENY)
 
-        if (player.hasPet(pet)) {
-            player.sendMessage(plugin.langYml.getMessage("cannot-spawn-pet"))
-            return
+        val eggLevel = item.petEggLevel
+        val eggXp = item.petEggXp
+        val ownedLevel = player.getPetLevel(pet)
+
+        if (ownedLevel > 0) {
+            val policy = plugin.configYml.getString("pet-egg.redeem-conflict").lowercase()
+            if (policy == "reject" || eggLevel <= ownedLevel) {
+                player.sendMessage(
+                    if (policy == "reject") plugin.langYml.getMessage("cannot-spawn-pet")
+                    else plugin.langYml.getMessage("egg-lower-level")
+                )
+                return
+            }
         }
 
         if (event.hand == EquipmentSlot.HAND) {
-            val hand = event.player.inventory.itemInMainHand
-            hand.amount = hand.amount - 1
+            event.player.inventory.itemInMainHand.amount -= 1
         } else {
-            val hand = event.player.inventory.itemInOffHand
-            hand.amount = hand.amount - 1
+            event.player.inventory.itemInOffHand.amount -= 1
         }
 
-        if (level == null) {
-            player.setPetLevel(pet, 1)
-        } else {
-            player.setPetLevel(pet, level)
-        }
-
-        if (xp != null) {
-            player.setPetXP(pet, xp)
-        }
+        player.setPetLevel(pet, maxOf(eggLevel, 1))
+        player.setPetXP(pet, eggXp)
+        player.sendMessage(
+            plugin.langYml.getMessage("pet-spawned", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)
+                .replace("%pet%", pet.name)
+        )
     }
 }
