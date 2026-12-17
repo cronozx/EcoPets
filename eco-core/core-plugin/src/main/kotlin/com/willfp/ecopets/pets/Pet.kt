@@ -41,7 +41,10 @@ import com.willfp.libreforge.effects.EffectList
 import com.willfp.libreforge.effects.Effects
 import com.willfp.libreforge.effects.executors.impl.NormalExecutorFactory
 import com.willfp.libreforge.toDispatcher
+import com.willfp.eco.core.display.Display
 import org.bukkit.Bukkit
+import org.bukkit.ChatColor
+import org.bukkit.NamespacedKey
 import org.bukkit.OfflinePlayer
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.entity.Player
@@ -49,6 +52,7 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import java.util.*
 import kotlin.math.abs
+import kotlin.math.floor
 
 class Pet(
     val id: String,
@@ -90,16 +94,25 @@ class Pet(
         if (lookup is EmptyTestableItem) null else lookup.item.clone()
     }
 
-    private val eggBaseName = config.getFormattedStringOrNull("spawn-egg.name")
-    private val eggBaseLore = config.getFormattedStrings("spawn-egg.lore")
+    /** The rarity id from `rarity:` (lowercase), styled through `pet-egg.rarities` in config.yml. */
+    val rarity: String = (config.getStringOrNull("rarity") ?: "common").lowercase()
 
-    private fun formatEggText(text: String, level: Int, xp: Double): String {
+    /** The pet's name with every colour code removed, for places that recolour it. */
+    val plainName: String = ChatColor.stripColor(name) ?: name
+
+    // The perks the egg lists, from `egg-perks:` (text + the level it unlocks at).
+    private val eggPerks: List<EggPerk> = config.getSubsections("egg-perks").map {
+        EggPerk(it.getIntOrNull("level") ?: 1, it.getString("text"))
+    }
+
+    private fun formatEggText(text: String, level: Int): String {
         var result = text
             .replace("%pet%", this.name)
+            .replace("%pet_plain%", this.plainName)
             .replace("%description%", this.description)
-            .replace("%current_xp%", xp.toNiceString())
             .replace("%level%", level.toString())
             .replace("%level_numeral%", level.toNumeral())
+            .replace("%max_level%", maxLevel.toString())
         result = EGG_LEVEL_REGEX.replace(result) { match ->
             val offset = match.groupValues[1].toIntOrNull() ?: return@replace match.value
             val isNumeral = match.groupValues[2].isNotEmpty()
@@ -109,40 +122,136 @@ class Pet(
         return levelPlaceholders.format(result, level)
     }
 
-    fun makeSpawnEgg(level: Int = 1, xp: Double = 0.0): ItemStack? {
-        val base = eggBaseItem?.clone() ?: return null
-        val item = ItemStackBuilder(base)
-            .addLoreLines(eggBaseLore.map { formatEggText(it, level, xp) })
-            .apply {
-                if (eggBaseName != null) {
-                    setDisplayName(formatEggText(eggBaseName, level, xp))
-                }
+    /** One line per perk: unlocked ones in their colour, locked ones dimmed with their unlock level. */
+    private fun eggPerkLines(level: Int): List<String> {
+        val cfg = plugin.configYml
+        if (eggPerks.isEmpty()) {
+            // No egg-perks configured: fall back to what the GUI shows at this level.
+            return getEffectsDescription(level).map { it.formatEco() }
+        }
+        return eggPerks.map { perk ->
+            // A locked perk shows its value at the level it unlocks, not at the egg's level.
+            val text = formatEggText(perk.text, maxOf(level, perk.level)).formatEco()
+            val unlocked = level >= perk.level
+            val template = if (unlocked) cfg.getString("pet-egg.perk-unlocked")
+            else cfg.getString("pet-egg.perk-locked")
+            template
+                .replace("%perk%", text)
+                .replace("%perk_plain%", ChatColor.stripColor(text) ?: text)
+                .replace("%perk_level%", perk.level.toString())
+        }
+    }
+
+    private fun eggProgressLines(level: Int, xp: Double): Pair<String, String> {
+        val cfg = plugin.configYml
+        val length = (cfg.getIntOrNull("pet-egg.progress.length") ?: 10).coerceIn(1, 40)
+        val filledChar = cfg.getStringOrNull("pet-egg.progress.filled") ?: "▰"
+        val emptyChar = cfg.getStringOrNull("pet-egg.progress.empty") ?: "▱"
+        val filledColor = cfg.getStringOrNull("pet-egg.progress.filled-color") ?: "&#55DDFF"
+        val emptyColor = cfg.getStringOrNull("pet-egg.progress.empty-color") ?: "&8"
+
+        val required = getExpForLevel(level + 1)
+        if (level >= maxLevel || !required.isFinite() || required <= 0.0) {
+            val bar = filledColor + filledChar.repeat(length)
+            return bar to (cfg.getStringOrNull("pet-egg.progress.max-text") ?: "&#FFD700MAX LEVEL")
+        }
+
+        val ratio = (xp / required).coerceIn(0.0, 1.0)
+        val filled = floor(ratio * length).toInt().coerceIn(0, length)
+        val bar = filledColor + filledChar.repeat(filled) + emptyColor + emptyChar.repeat(length - filled)
+        val text = (cfg.getStringOrNull("pet-egg.progress.text")
+            ?: "&f%xp% &8/ &7%xp_required% XP &8(%percent%%)")
+            .replace("%xp%", groupedNumber(xp))
+            .replace("%xp_required%", groupedNumber(required))
+            .replace("%percent%", floor(ratio * 100).toInt().toString())
+        return bar to text
+    }
+
+    /** The rarity's settings from `pet-egg.rarities.<rarity>`, or null if it isn't configured. */
+    private fun raritySection(): Config? =
+        plugin.configYml.getSubsectionOrNull("pet-egg.rarities.$rarity")
+
+    private fun rarityColor(): String {
+        val hex = raritySection()?.getStringOrNull("color") ?: "#FFFFFF"
+        return if (hex.startsWith("#")) "&$hex" else hex
+    }
+
+    /** The full egg lore at [level] / [xp], already colour-formatted. */
+    fun renderEggLore(level: Int, xp: Double): List<String> {
+        val cfg = plugin.configYml
+        val (bar, progressText) = eggProgressLines(level, xp)
+        val badge = raritySection()?.getStringOrNull("badge") ?: ""
+        val rarityName = raritySection()?.getStringOrNull("name") ?: rarity.replaceFirstChar { it.uppercase() }
+
+        val lines = mutableListOf<String>()
+        for (raw in cfg.getStrings("pet-egg.lore")) {
+            if (raw.contains("%perks%")) {
+                lines.addAll(eggPerkLines(level))
+                continue
             }
-            .build()
+            if (raw.contains("%rarity_badge%") && badge.isEmpty()) {
+                continue
+            }
+            lines.add(
+                formatEggText(raw, level)
+                    .replace("%progress_bar%", bar)
+                    .replace("%progress_text%", progressText)
+                    .replace("%rarity_badge%", "&f&l$badge")
+                    .replace("%rarity_color%", rarityColor())
+                    .replace("%rarity%", rarityName)
+                    .formatEco()
+            )
+        }
+        return lines
+    }
+
+    /** The egg's display name, already colour-formatted. */
+    fun renderEggName(level: Int): String =
+        formatEggText(cfg("pet-egg.name") ?: "%rarity_color%%pet_plain%", level)
+            .replace("%rarity_color%", rarityColor())
+            .formatEco()
+
+    private fun cfg(path: String): String? = plugin.configYml.getStringOrNull(path)
+
+    /** The `minecraft:<rarity>` style (or whatever the rarity names) for the egg's tooltip frame. */
+    fun eggTooltipStyle(): NamespacedKey? {
+        val raw = raritySection()?.getStringOrNull("tooltip-style") ?: return null
+        if (raw.isBlank()) return null
+        return NamespacedKey.fromString(raw.lowercase())
+    }
+
+    /**
+     * Writes the egg's name, lore and tooltip frame onto [item] for [level] / [xp].
+     * With [displayOnly] the lore lines carry eco's display prefix, so a creative-mode
+     * round trip strips them again instead of baking them into the item.
+     */
+    fun applyEggPresentation(item: ItemStack, level: Int, xp: Double, displayOnly: Boolean) {
+        val style = eggTooltipStyle()
+        if (style != null) {
+            val meta = item.itemMeta
+            if (meta != null && meta.tooltipStyle != style) {
+                meta.tooltipStyle = style
+                item.itemMeta = meta
+            }
+        }
+
+        val fast = item.fast()
+        val lore = renderEggLore(level, xp)
+        fast.lore = if (displayOnly) lore.map { Display.PREFIX + it } else lore
+        fast.setDisplayName(renderEggName(level))
+    }
+
+    fun makeSpawnEgg(level: Int = 1, xp: Double = 0.0): ItemStack? {
+        val item = eggBaseItem?.clone() ?: return null
         item.petEgg = this
         item.petEggLevel = level
         item.petEggXp = xp
+        applyEggPresentation(item, level, xp, displayOnly = false)
         return item
     }
 
     val spawnEgg: ItemStack?
         get() = makeSpawnEgg(1, 0.0)
-
-    val recipe: CraftingRecipe? = spawnEgg
-        ?.takeIf { config.getBool("spawn-egg.craftable") }
-        ?.let { egg ->
-            val recipeStrings = config.getStrings("spawn-egg.recipe")
-            if (recipeStrings.isEmpty()) return@let null
-
-            Recipes.createAndRegisterRecipe(
-                plugin,
-                "${id}_spawn_egg",
-                egg,
-                recipeStrings,
-                config.getStringOrNull("spawn-egg.recipe-permission"),
-                config.getBool("spawn-egg.shapeless")
-            )
-        }
 
     val entityTexture = config.getString("entity-texture")
 
@@ -152,7 +261,9 @@ class Pet(
 
     val maxLevel = config.getIntOrNull("max-level") ?: levelXpRequirements.size
 
-    val withdrawable = config.getBool("spawn-egg.withdrawable")
+    // A pet with no spawn egg has nothing to withdraw into, so it can never be
+    // withdrawable — this keeps withdrawPet from charging for an egg it can't make.
+    val withdrawable = config.getBool("spawn-egg.withdrawable") && eggBaseItem != null
 
     val withdrawPrice: ConfiguredPrice by lazy {
         ConfiguredPrice.create(config.getSubsection("spawn-egg.withdraw-price"))
@@ -336,6 +447,24 @@ class Pet(
             )
         }
     }
+
+    // Declared after init so the egg it builds sees every property it reads
+    // (max level, XP table, effect descriptions) already initialised.
+    val recipe: CraftingRecipe? = spawnEgg
+        ?.takeIf { config.getBool("spawn-egg.craftable") }
+        ?.let { egg ->
+            val recipeStrings = config.getStrings("spawn-egg.recipe")
+            if (recipeStrings.isEmpty()) return@let null
+
+            Recipes.createAndRegisterRecipe(
+                plugin,
+                "${id}_spawn_egg",
+                egg,
+                recipeStrings,
+                config.getStringOrNull("spawn-egg.recipe-permission"),
+                config.getBool("spawn-egg.shapeless")
+            )
+        }
 
     val levelUpEffects = Effects.compileChain(
         config.getSubsections("level-up-effects"),
@@ -575,6 +704,12 @@ private fun Collection<LevelPlaceholder>.format(string: String, level: Int): Str
     }
     return process
 }
+
+private data class EggPerk(val level: Int, val text: String)
+
+/** 1240.7 -> "1,240": egg XP is shown whole, with thousands separators. */
+private fun groupedNumber(value: Double): String =
+    String.format(Locale.US, "%,d", floor(value).toLong())
 
 private val EGG_LEVEL_REGEX = Regex("%level_([+-]?\\d+)(_numeral)?%")
 

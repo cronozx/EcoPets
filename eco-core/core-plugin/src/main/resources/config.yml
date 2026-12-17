@@ -11,10 +11,75 @@ use-local-storage: false
 discover-recipes: true
 
 # How redeeming a pet egg behaves when the player ALREADY owns that pet:
-# keep-higher - overwrite only if the egg's level is higher than the owned level, else reject
+# keep-higher - the egg is used only if it is ahead (higher level, or same level with more XP);
+#               otherwise the player keeps their pet and the egg, and is told why
 # reject - never redeem if the pet is already owned (player must withdraw theirs first)
 pet-egg:
   redeem-conflict: keep-higher
+
+  # When an egg would overwrite a pet the player already owns, they must right-click
+  # again within this many seconds to confirm. 0 replaces straight away.
+  replace-confirm-seconds: 5
+
+  # Pet eggs are drawn client-side from the level and XP stored on them, so changing
+  # anything below updates every existing egg too.
+  # Placeholders: %pet%, %pet_plain%, %level%, %max_level%, %rarity%, %rarity_color%,
+  # %progress_bar%, %progress_text%, %perks% (whole line), %rarity_badge% (whole line),
+  # and the pet's level-placeholders.
+  name: "%rarity_color%%pet_plain%"
+  lore:
+    - "&#D3D3D3Pet &8· &fLv %level% &8/ &7%max_level%"
+    - "%progress_bar% %progress_text%"
+    - ""
+    - "&#55DDFF✦ Perks"
+    - "%perks%"
+    - ""
+    - "&#FFFF55☀ &#D3D3D3Right-click to unlock this pet."
+    - "&#D3D3D3  Already own it? The higher level is kept."
+    - ""
+    - "%rarity_badge%"
+
+  # Each perk in a pet's egg-perks list. Locked perks are dimmed and show their level.
+  perk-unlocked: "&8 » %perk%"
+  perk-locked: "&8 » %perk_plain% (Lv %perk_level%)"
+
+  progress:
+    length: 10
+    filled: "▰"
+    empty: "▱"
+    filled-color: "&#55DDFF"
+    empty-color: "&8"
+    text: "&f%xp% &8/ &7%xp_required% XP &8(%percent%%)"
+    max-text: "&#FFD700MAX LEVEL"
+
+  # Set per pet with `rarity:` in pets/<id>.yml. tooltip-style is the item's tooltip
+  # frame; badge is the rarity glyph shown on the last lore line.
+  rarities:
+    common:
+      name: "Common"
+      color: "#AAAAAA"
+      badge: "Ⳝ"
+      tooltip-style: "minecraft:common"
+    rare:
+      name: "Rare"
+      color: "#0080FF"
+      badge: "⭮"
+      tooltip-style: "minecraft:rare"
+    epic:
+      name: "Epic"
+      color: "#a134eb"
+      badge: "⒄"
+      tooltip-style: "minecraft:epic"
+    legendary:
+      name: "Legendary"
+      color: "#FFD700"
+      badge: "♋"
+      tooltip-style: "minecraft:legendary"
+    mythical:
+      name: "Mythical"
+      color: "#ea70ff"
+      badge: "⚽"
+      tooltip-style: "minecraft:mythical"
 
 # If a pet should be automatically deactivated when its activate-conditions are no longer met
 auto-deactivate-on-condition-fail: true
@@ -77,6 +142,7 @@ gui:
         - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
         - ""
         - "&eClick to view Level Progression!"
+        - "&eRight-click to deactivate this pet!"
 
       # By default, the lore for the max level is the same,
       # but you can change this if you want.
@@ -91,6 +157,7 @@ gui:
         - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
         - ""
         - "&eClick to view Level Progression!"
+        - "&eRight-click to deactivate this pet!"
 
   pet-icon:
     name: "%pet% &fLvl. &a%level%"
@@ -119,10 +186,12 @@ gui:
     active-lore:
       - ""
       - "&cThis pet is already active!"
+      - "&eRight-click to withdraw it into an egg!"
 
     not-active-lore:
       - ""
       - "&eClick to activate this pet!"
+      - "&eRight-click to withdraw it into an egg!"
 
     click:
       enabled: true
@@ -166,19 +235,9 @@ gui:
       row: 6
       column: 2
 
+  # Pets are withdrawn by right-clicking their icon in the pet area.
   withdraw-pet:
     enabled: true
-    item: player_head texture:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYmFkYzA0OGE3Y2U3OGY3ZGFkNzJhMDdkYTI3ZDg1YzA5MTY4ODFlNTUyMmVlZWQxZTNkYWYyMTdhMzhjMWEifX19
-    name: "&cWithdraw Pet"
-    lore:
-      - "&7Withdraw your active pet into an egg"
-      - "&7you can trade or give to others."
-      - ""
-      - "&cYou will lose all progress on this pet!"
-      - "&7Cost: &e%withdraw_price%"
-    location:
-      row: 6
-      column: 3
     confirm:
       enabled: true
       rows: 3
@@ -196,7 +255,9 @@ gui:
         item: lime_stained_glass_pane
         name: "&aConfirm Withdrawal"
         lore:
-          - "&7Withdraw your active pet into an egg."
+          - "&7Withdraw this pet into an egg."
+          - ""
+          - "&cYou will lose all progress on this pet!"
         row: 2
         column: 3
         sound:

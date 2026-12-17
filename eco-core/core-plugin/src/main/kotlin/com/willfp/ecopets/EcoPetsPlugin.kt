@@ -2,6 +2,7 @@ package com.willfp.ecopets
 
 import com.willfp.eco.core.bstats.EcoMetricsChart
 import com.willfp.eco.core.command.impl.PluginCommand
+import com.willfp.eco.core.display.DisplayModule
 import com.willfp.eco.core.integrations.IntegrationLoader
 import com.willfp.eco.core.items.Items
 import com.willfp.eco.core.placeholder.PlayerPlaceholder
@@ -27,6 +28,7 @@ import com.willfp.ecopets.libreforge.TriggerPetActivate
 import com.willfp.ecopets.libreforge.TriggerPetDeactivate
 import com.willfp.ecopets.pets.DiscoverRecipeListener
 import com.willfp.ecopets.pets.PetDisplay
+import com.willfp.ecopets.pets.PetEggDisplay
 import com.willfp.ecopets.pets.PetLevelListener
 import com.willfp.ecopets.pets.Pets
 import com.willfp.ecopets.pets.PetsGUI
@@ -104,6 +106,7 @@ class EcoPetsPlugin : LibreforgePlugin() {
             Effects.register(EffectStatBuff("idle_transfiguration_damage_buff", "idle_transfiguration_damage"))
             Effects.register(EffectStatBuff("shikigami_damage_buff", "shikigami_damage"))
             Effects.register(EffectStatBuff("black_flash_damage_buff", "black_flash_damage"))
+            Effects.register(EffectStatBuff("ability_damage_buff", "ability_damage"))
         }
 
         Triggers.register(TriggerGainPetXp)
@@ -176,6 +179,9 @@ class EcoPetsPlugin : LibreforgePlugin() {
     override fun handleDisable() {
         petDisplay.shutdown()
     }
+
+    // Draws pet eggs' lore from the level/XP stored on them, so old eggs stay current.
+    override fun loadDisplayModules(): List<DisplayModule> = listOf(PetEggDisplay(this))
 
     override fun loadIntegrationLoaders(): List<IntegrationLoader> {
         return listOf(

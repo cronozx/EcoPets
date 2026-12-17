@@ -1,6 +1,6 @@
 package com.willfp.ecopets.libreforge
 
-import com.willfp.ecopets.api.event.PlayerPetActivateEvent
+import com.willfp.ecopets.api.event.PlayerPetDeactivateEvent
 import com.willfp.libreforge.toDispatcher
 import com.willfp.libreforge.triggers.Trigger
 import com.willfp.libreforge.triggers.TriggerData
@@ -8,7 +8,7 @@ import com.willfp.libreforge.triggers.TriggerParameter
 import org.bukkit.event.EventHandler
 
 object TriggerPetDeactivate : Trigger("pet_deactivate") {
-    override val description = "Fires when the player's active pet changes."
+    override val description = "Fires when the player deactivates their active pet."
 
     override val categories = setOf("player")
 
@@ -19,7 +19,7 @@ object TriggerPetDeactivate : Trigger("pet_deactivate") {
     )
 
     @EventHandler(ignoreCancelled = true)
-    fun handle(event: PlayerPetActivateEvent) {
+    fun handle(event: PlayerPetDeactivateEvent) {
         val player = event.who.player ?: return
 
         this.dispatch(

@@ -16,16 +16,24 @@ object CommandDeactivate : Subcommand(
     override fun onExecute(player: CommandSender, args: List<String>) {
         player as Player
 
-        if (player.activePet == null) {
+        val pet = player.activePet
+
+        if (pet == null) {
             player.sendMessage(plugin.langYml.getMessage("no-pet-active"))
+            return
+        }
+
+        player.activePet = null
+
+        // The setter fires a cancellable event, so only report success if the pet
+        // actually came off.
+        if (player.activePet != null) {
             return
         }
 
         player.sendMessage(
             plugin.langYml.getMessage("deactivated-pet", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)
-                .replace("%pet%", player.activePet?.name ?: "")
+                .replace("%pet%", pet.name)
         )
-
-        player.activePet = null
     }
 }

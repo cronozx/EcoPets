@@ -39,8 +39,8 @@ fun withdrawPet(player: Player, pet: Pet): Boolean {
         result.notifyFail(player, pet)
         return false
     }
-    if (player.activePet != pet) {
-        player.sendMessage(plugin.langYml.getMessage("no-active-pet-to-withdraw"))
+    if (!player.hasPet(pet)) {
+        player.sendMessage(plugin.langYml.getMessage("pet-not-owned"))
         return false
     }
 
@@ -60,7 +60,10 @@ fun withdrawPet(player: Player, pet: Pet): Boolean {
 
     player.setPetLevel(pet, 0)
     player.setPetXP(pet, 0.0)
-    player.activePet = null
+
+    if (player.activePet == pet) {
+        player.activePet = null
+    }
 
     player.sendMessage(
         plugin.langYml.getMessage("pet-withdrawn", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)

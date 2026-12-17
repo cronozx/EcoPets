@@ -34,7 +34,9 @@ object CommandDeactivateOther : Subcommand(
             return
         }
 
-        if (player.activePet == null) {
+        val pet = player.activePet
+
+        if (pet == null) {
             sender.sendMessage(
                 plugin.langYml.getMessage("no-pet-active")
                     .replace("%player%", playerName)
@@ -42,13 +44,19 @@ object CommandDeactivateOther : Subcommand(
             return
         }
 
+        player.activePet = null
+
+        // The setter fires a cancellable event, so only report success if the pet
+        // actually came off.
+        if (player.activePet != null) {
+            return
+        }
+
         sender.sendMessage(
             plugin.langYml.getMessage("deactivated-pet", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)
-                .replace("%pet%", player.activePet?.name ?: "")
+                .replace("%pet%", pet.name)
                 .replace("%player%", playerName)
         )
-
-        player.activePet = null
     }
 
     override fun tabComplete(sender: CommandSender, args: List<String>): List<String> {

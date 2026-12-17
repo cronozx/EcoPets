@@ -68,6 +68,9 @@ object PetsGUI {
 
         val pageChangeSound = PlayableSound.create(plugin.configYml.getSubsection("gui.page-change-sound"))
 
+        val withdrawEnabled = plugin.configYml.getBoolOrNull("gui.withdraw-pet.enabled") ?: true
+        val withdrawConfirmEnabled = plugin.configYml.getBoolOrNull("gui.withdraw-pet.confirm.enabled") ?: true
+
         val petIconBuilder = { player: Player, menu: Menu, index: Int ->
             val page = menu.getPage(player)
 
@@ -130,6 +133,36 @@ object PetsGUI {
                         }
                         PlayableSound.create(plugin.configYml.getSubsection("gui.pet-icon.click"))?.playTo(player)
                     }
+
+                    onRightClick { event, _, _ ->
+                        if (!withdrawEnabled) {
+                            return@onRightClick
+                        }
+
+                        val player = event.whoClicked as Player
+                        val page = menu.getPage(player)
+
+                        val unlockedPets = Pets.values()
+                            .sortedByDescending { player.getPetLevel(it) }
+                            .filter { player.getPetLevel(it) > 0 }
+
+                        val pagedIndex = page * petAreaSlots.size - petAreaSlots.size + index
+
+                        val pet = unlockedPets.getOrNull(pagedIndex) ?: return@onRightClick
+
+                        val result = canWithdraw(player, pet)
+                        if (result != WithdrawResult.OK) {
+                            result.notifyFail(player, pet)
+                            return@onRightClick
+                        }
+
+                        if (withdrawConfirmEnabled) {
+                            WithdrawConfirmGUI.open(player, pet)
+                        } else {
+                            player.closeInventory()
+                            withdrawPet(player, pet)
+                        }
+                    }
                 })
             }
 
@@ -143,6 +176,12 @@ object PetsGUI {
                     onLeftClick { event, _, _ ->
                         val player = event.whoClicked as Player
                         player.activePet?.levelGUI?.open(player)
+                    }
+
+                    // This slot shows the active pet, so right-clicking it takes that
+                    // pet off — the dedicated deactivate button stays as-is.
+                    onRightClick { event, _, _ ->
+                        deactivate(event.whoClicked as Player)
                     }
                 }
             )
@@ -170,50 +209,12 @@ object PetsGUI {
                         .setDisplayName(plugin.configYml.getString("gui.deactivate-pet.name"))
                         .build()
                 ) {
-                    onLeftClick { event, _ ->
-                        val player = event.whoClicked as Player
-                        player.activePet = null
-                    }
+                    // Registered for both click types: onLeftClick alone ignores right
+                    // clicks, which made the button look dead to anyone who right-clicked it.
+                    onLeftClick { event, _ -> deactivate(event.whoClicked as Player) }
+                    onRightClick { event, _ -> deactivate(event.whoClicked as Player) }
                 }
             )
-
-            val withdrawEnabled = plugin.configYml.getBoolOrNull("gui.withdraw-pet.enabled") ?: true
-            if (withdrawEnabled) {
-                val confirmEnabled = plugin.configYml.getBoolOrNull("gui.withdraw-pet.confirm.enabled") ?: true
-                setSlot(
-                    plugin.configYml.getInt("gui.withdraw-pet.location.row"),
-                    plugin.configYml.getInt("gui.withdraw-pet.location.column"),
-                    slot(
-                        { player: Player, _: Menu ->
-                            ItemStackBuilder(Items.lookup(plugin.configYml.getString("gui.withdraw-pet.item")))
-                                .setDisplayName(plugin.configYml.getFormattedString("gui.withdraw-pet.name"))
-                                .addLoreLines {
-                                    val pet = player.activePet
-                                    plugin.configYml.getStrings("gui.withdraw-pet.lore").map { line ->
-                                        line.replace("%withdraw_price%", pet?.withdrawPrice?.getDisplay(player) ?: "")
-                                    }
-                                }
-                                .build()
-                        }
-                    ) {
-                        onLeftClick { event, _ ->
-                            val player = event.whoClicked as Player
-                            val pet = player.activePet
-                            val result = canWithdraw(player, pet)
-                            if (result != WithdrawResult.OK || pet == null) {
-                                result.notifyFail(player, pet)
-                                return@onLeftClick
-                            }
-                            if (confirmEnabled) {
-                                WithdrawConfirmGUI.open(player, pet)
-                            } else {
-                                player.closeInventory()
-                                withdrawPet(player, pet)
-                            }
-                        }
-                    }
-                )
-            }
 
             setSlot(
                 plugin.configYml.getInt("gui.toggle.location.row"),
@@ -249,6 +250,28 @@ object PetsGUI {
                 pages
             }
         }
+    }
+
+    private fun deactivate(player: Player) {
+        val pet = player.activePet
+
+        if (pet == null) {
+            player.sendMessage(plugin.langYml.getMessage("no-pet-active"))
+            return
+        }
+
+        player.activePet = null
+
+        // The setter fires a cancellable event, so only report success if the pet
+        // actually came off.
+        if (player.activePet != null) {
+            return
+        }
+
+        player.sendMessage(
+            plugin.langYml.getMessage("deactivated-pet", StringUtils.FormatOption.WITHOUT_PLACEHOLDERS)
+                .replace("%pet%", pet.name)
+        )
     }
 
     @JvmStatic
