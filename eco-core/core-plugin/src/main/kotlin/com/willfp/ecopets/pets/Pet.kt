@@ -42,6 +42,9 @@ import com.willfp.libreforge.effects.Effects
 import com.willfp.libreforge.effects.executors.impl.NormalExecutorFactory
 import com.willfp.libreforge.toDispatcher
 import com.willfp.eco.core.display.Display
+import io.papermc.paper.datacomponent.DataComponentTypes
+import io.papermc.paper.datacomponent.item.TooltipDisplay
+import org.bukkit.inventory.ItemFlag
 import org.bukkit.Bukkit
 import org.bukkit.ChatColor
 import org.bukkit.NamespacedKey
@@ -144,27 +147,37 @@ class Pet(
 
     private fun eggProgressLines(level: Int, xp: Double): Pair<String, String> {
         val cfg = plugin.configYml
-        val length = (cfg.getIntOrNull("pet-egg.progress.length") ?: 10).coerceIn(1, 40)
-        val filledChar = cfg.getStringOrNull("pet-egg.progress.filled") ?: "▰"
-        val emptyChar = cfg.getStringOrNull("pet-egg.progress.empty") ?: "▱"
-        val filledColor = cfg.getStringOrNull("pet-egg.progress.filled-color") ?: "&#55DDFF"
-        val emptyColor = cfg.getStringOrNull("pet-egg.progress.empty-color") ?: "&8"
-
         val required = getExpForLevel(level + 1)
         if (level >= maxLevel || !required.isFinite() || required <= 0.0) {
-            val bar = filledColor + filledChar.repeat(length)
+            val bar = progressBar("pet-egg.progress", 1.0, "&#55DDFF")
             return bar to (cfg.getStringOrNull("pet-egg.progress.max-text") ?: "&#FFD700MAX LEVEL")
         }
 
         val ratio = (xp / required).coerceIn(0.0, 1.0)
-        val filled = floor(ratio * length).toInt().coerceIn(0, length)
-        val bar = filledColor + filledChar.repeat(filled) + emptyColor + emptyChar.repeat(length - filled)
+        val bar = progressBar("pet-egg.progress", ratio, "&#55DDFF")
         val text = (cfg.getStringOrNull("pet-egg.progress.text")
             ?: "&f%xp% &8/ &7%xp_required% XP &8(%percent%%)")
             .replace("%xp%", groupedNumber(xp))
             .replace("%xp_required%", groupedNumber(required))
             .replace("%percent%", floor(ratio * 100).toInt().toString())
         return bar to text
+    }
+
+    /**
+     * A bar of `length` segments, [ratio] of them filled, styled from the config section at
+     * [path] (length, filled, empty, filled-color, empty-color), falling back to the egg's.
+     */
+    private fun progressBar(path: String, ratio: Double, defaultFilledColor: String): String {
+        val cfg = plugin.configYml
+        fun str(key: String) = cfg.getStringOrNull("$path.$key") ?: cfg.getStringOrNull("pet-egg.progress.$key")
+        val length = (cfg.getIntOrNull("$path.length") ?: cfg.getIntOrNull("pet-egg.progress.length") ?: 10)
+            .coerceIn(1, 40)
+        val filledChar = str("filled") ?: "▰"
+        val emptyChar = str("empty") ?: "▱"
+        val filledColor = cfg.getStringOrNull("$path.filled-color") ?: defaultFilledColor
+        val emptyColor = str("empty-color") ?: "&8"
+        val filled = floor(ratio.coerceIn(0.0, 1.0) * length).toInt().coerceIn(0, length)
+        return filledColor + filledChar.repeat(filled) + emptyColor + emptyChar.repeat(length - filled)
     }
 
     /** The rarity's settings from `pet-egg.rarities.<rarity>`, or null if it isn't configured. */
@@ -234,6 +247,8 @@ class Pet(
                 item.itemMeta = meta
             }
         }
+
+        item.hideAttributeTooltip()
 
         val fast = item.fast()
         val lore = renderEggLore(level, xp)
@@ -553,11 +568,27 @@ class Pet(
         val level = forceLevel ?: player.getPetLevel(this)
         val regex = Regex("%level_(-?\\d+)(_numeral)?%")
 
+        // Progress always describes the level the player is working towards now, even
+        // when the lore is drawn for another level (forceLevel, as in the level GUI).
+        val ownedLevel = player.getPetLevel(this)
+        val ownedXp = player.getPetXP(this)
+        val requiredXp = getExpForLevel(ownedLevel + 1)
+        val atMax = ownedLevel >= maxLevel || !requiredXp.isFinite() || requiredXp <= 0.0
+        val ratio = if (atMax) 1.0 else (ownedXp / requiredXp).coerceIn(0.0, 1.0)
+        val progressBar = progressBar("gui.progress-bar", ratio, "&#d977c2")
+        val progressPercent = floor(ratio * 100).toInt().toString()
+        val nextLevel = if (atMax) maxLevel.toString() else (ownedLevel + 1).toString()
+
         val withPlaceholders = lore.map { line ->
             var result = line
+                .replace("%progress_bar%", progressBar)
+                .replace("%progress_percent%", progressPercent)
+                .replace("%current_xp_formatted%", groupedNumber(ownedXp))
+                .replace("%required_xp_formatted%", if (atMax) plugin.langYml.getFormattedString("infinity") else groupedNumber(requiredXp))
+                .replace("%next_level%", nextLevel)
                 .replace("%percentage_progress%", (player.getPetProgress(this) * 100).toNiceString())
-                .replace("%current_xp%", player.getPetXP(this).toNiceString())
-                .replace("%required_xp%", this.getFormattedExpForLevel(level + 1))
+                .replace("%current_xp%", ownedXp.toNiceString())
+                .replace("%required_xp%", this.getFormattedExpForLevel(ownedLevel + 1))
                 .replace("%description%", this.description)
                 .replace("%pet%", this.name)
                 .replace("%level%", level.toString())
@@ -624,6 +655,7 @@ class Pet(
                             plugin.configYml.getStrings("gui.pet-icon.not-active-lore")
             }
             .build()
+            .apply { hideAttributeTooltip() }
     }
 
     fun getPetInfoIcon(player: Player): ItemStack {
@@ -641,6 +673,7 @@ class Pet(
                 injectPlaceholdersInto(plugin.configYml.getStrings("gui.pet-info.active.${prefix}lore"), player)
             }
             .build()
+            .apply { hideAttributeTooltip() }
     }
 
     /**
@@ -703,6 +736,31 @@ private fun Collection<LevelPlaceholder>.format(string: String, level: Int): Str
         process = process.replace("%${placeholder.id}%", placeholder(level).toNiceString())
     }
     return process
+}
+
+/**
+ * Hides the vanilla "When equipped: +7 Armor" block. Pet icons and eggs are built on
+ * GOLDEN_HORSE_ARMOR, whose default attribute modifiers show even without any set,
+ * so this hides the attribute_modifiers component through tooltip_display.
+ */
+@Suppress("UnstableApiUsage")
+fun ItemStack.hideAttributeTooltip() {
+    try {
+        val existing = getData(DataComponentTypes.TOOLTIP_DISPLAY)
+        if (existing != null && DataComponentTypes.ATTRIBUTE_MODIFIERS in existing.hiddenComponents()) return
+        val builder = TooltipDisplay.tooltipDisplay()
+        if (existing != null) {
+            builder.hideTooltip(existing.hideTooltip())
+            builder.hiddenComponents(existing.hiddenComponents())
+        }
+        builder.addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS)
+        setData(DataComponentTypes.TOOLTIP_DISPLAY, builder.build())
+    } catch (e: LinkageError) {
+        // Data component API missing: fall back to the item flag.
+        val meta = itemMeta ?: return
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
+        itemMeta = meta
+    }
 }
 
 private data class EggPerk(val level: Int, val text: String)

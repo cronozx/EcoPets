@@ -85,6 +85,13 @@ pet-egg:
 auto-deactivate-on-condition-fail: true
 
 gui:
+  # The %progress_bar% in the /pets and level menus; unset keys use pet-egg.progress.
+  progress-bar:
+    length: 10
+    filled: "▰"
+    empty: "▱"
+    filled-color: "&#d977c2"
+    empty-color: "&8"
   rows: 6
 
   mask:
@@ -138,8 +145,8 @@ gui:
         - "%effects%"
         - ""
         - "&fProgress:"
-        - "&8» &e%percentage_progress%%"
-        - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+        - "&8» %progress_bar% &f%progress_percent%% &8· &7Next: Lv %next_level%"
+        - "&8» &#d977c2%current_xp_formatted% &8/ &7%required_xp_formatted% &fXP"
         - ""
         - "&eClick to view Level Progression!"
         - "&eRight-click to deactivate this pet!"
@@ -153,8 +160,8 @@ gui:
         - "%effects%"
         - ""
         - "&fProgress:"
-        - "&8» &e%percentage_progress%%"
-        - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+        - "&8» %progress_bar%"
+        - "&8» &#FFD700&lMAX LEVEL"
         - ""
         - "&eClick to view Level Progression!"
         - "&eRight-click to deactivate this pet!"
@@ -168,8 +175,8 @@ gui:
       - "%effects%"
       - ""
       - "&fProgress:"
-      - "&8» &e%percentage_progress%%"
-      - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+      - "&8» %progress_bar% &f%progress_percent%% &8· &7Next: Lv %next_level%"
+      - "&8» &#d977c2%current_xp_formatted% &8/ &7%required_xp_formatted% &fXP"
 
     # By default, the lore for the max level is the same,
     # but you can change this if you want.
@@ -180,8 +187,8 @@ gui:
       - "%effects%"
       - ""
       - "&fProgress:"
-      - "&8» &e%percentage_progress%%"
-      - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+      - "&8» %progress_bar%"
+      - "&8» &#FFD700&lMAX LEVEL"
 
     active-lore:
       - ""
@@ -386,8 +393,8 @@ level-gui:
         - "%rewards%"
         - "&f"
         - "&fProgress:"
-        - "&8» &e%percentage_progress%%"
-        - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+        - "&8» %progress_bar% &f%progress_percent%% &8· &7Next: Lv %next_level%"
+        - "&8» &#d977c2%current_xp_formatted% &8/ &7%required_xp_formatted% &fXP"
 
       # By default, the lore for the max level is the same,
       # but you can change this if you want.
@@ -397,8 +404,8 @@ level-gui:
         - "%rewards%"
         - "&f"
         - "&fProgress:"
-        - "&8» &e%percentage_progress%%"
-        - "&8» &e%current_xp%&8/&7%required_xp% &fXP"
+        - "&8» %progress_bar%"
+        - "&8» &#FFD700&lMAX LEVEL"
     locked:
       item: red_stained_glass_pane
       name: "%pet% &fLvl. &a%level%"
